@@ -3,14 +3,18 @@
 set -e
 
 SECONDS=0
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER="slakkystar"
 HOSTNAME="slakkystar-github"
 DEVICE_TARGET=${DEVICE_TARGET:-"lime"}
-DEFCONFIG=${DEFCONFIG:-"vendor/lime-perf_defconfig"}
+DEFCONFIG=${DEFCONFIG:-"vendor/lime-stock_defconfig"}
+DTB_NAME=${DTB_NAME:-"bengal-1gb.dtb"}
+DTB_TARGET=${DTB_TARGET:-"vendor/qcom/$DTB_NAME"}
 KCFLAGS_W=${KCFLAGS_W:-"true"}
 TOOLCHAIN_BASE="/tmp/toolchains"
-CLANG_REPO="$TOOLCHAIN_BASE/clang-prebuilts"
-CLANG_DIR="$CLANG_REPO/clang-r349610b"
+SDCLANG_VERSION=${SDCLANG_VERSION:-"8.0.12"}
+SDCLANG_DIR="$TOOLCHAIN_BASE/sdclang-$SDCLANG_VERSION"
+SDCLANG_URL=${SDCLANG_URL:-""}
 GCC64_DIR="$TOOLCHAIN_BASE/gcc64"
 GCC32_DIR="$TOOLCHAIN_BASE/gcc32"
 
@@ -34,13 +38,13 @@ error() {
 }
 
 setup_deps() {
-    local deps_lists=(aptitude bc bison build-essential ccache cpio curl flex git lz4 make perl python-is-python3 tar wget zip libssl-dev tzdata)
+    local deps_lists=(aptitude bc bison build-essential ccache cpio curl flex git lz4 make perl python-is-python3 tar unzip wget zip libssl-dev tzdata)
     apt-get update -y
     apt-get install -y "${deps_lists[@]}"
 }
 
 fetch_toolchains() {
-    if [ "$UPDATE_TOOLCHAINS" = "true" ]; then
+    if [ "${UPDATE_TOOLCHAINS:-}" = "true" ]; then
         msg "Cleaning up old toolchains cache..."
         rm -rf "$TOOLCHAIN_BASE"
         rm -rf "$CCACHE_DIR"
@@ -48,20 +52,44 @@ fetch_toolchains() {
     fi
 
     mkdir -p "$TOOLCHAIN_BASE"
-    if [ ! -x "$CLANG_DIR/bin/clang" ]; then
-        msg "Cloning Clang r349610b..."
-        rm -rf "$CLANG_REPO"
-        if ! git clone --depth=1 --filter=blob:none --sparse -b android10-release \
-            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 "$CLANG_REPO"; then
-            rm -rf "$CLANG_REPO"
-            git clone --depth=1 -b android10-release \
-                https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 "$CLANG_REPO"
-        else
-            git -C "$CLANG_REPO" sparse-checkout set clang-r349610b
+
+    if [ ! -x "$SDCLANG_DIR/bin/clang" ]; then
+        msg "Fetching SDLLVM $SDCLANG_VERSION..."
+        rm -rf "$SDCLANG_DIR"
+        mkdir -p "$SDCLANG_DIR"
+
+        if [ -z "$SDCLANG_URL" ]; then
+            if [ "$SDCLANG_VERSION" = "8.0.12" ]; then
+                SDCLANG_URL="https://github.com/proprietary-stuff/llvm-arm-toolchain-ship-8.0.git"
+            else
+                error "SDCLANG_URL is required for SDLLVM $SDCLANG_VERSION"
+            fi
         fi
-        [ -x "$CLANG_DIR/bin/clang" ] || error "clang not found at $CLANG_DIR/bin/clang"
+
+        case "$SDCLANG_URL" in
+        *.tar.gz|*.tgz)
+            curl -fL --retry 3 -o /tmp/sdclang.tar.gz "$SDCLANG_URL"
+            tar -xzf /tmp/sdclang.tar.gz -C "$SDCLANG_DIR" --strip-components=1
+            rm -f /tmp/sdclang.tar.gz
+            ;;
+        *)
+            if git clone --depth=1 --filter=blob:none --sparse "$SDCLANG_URL" "$SDCLANG_DIR"; then
+                # Only clang and its resource dir are needed; the repo also
+                # ships 1.2 GB of unrelated LLVM tools and libs.
+                if ! git -C "$SDCLANG_DIR" sparse-checkout set --no-cone \
+                    '/bin/clang' '/lib/clang' '/libexec' '/share'; then
+                    git -C "$SDCLANG_DIR" sparse-checkout disable
+                fi
+            else
+                rm -rf "$SDCLANG_DIR"
+                git clone --depth=1 "$SDCLANG_URL" "$SDCLANG_DIR"
+            fi
+            ;;
+        esac
+
+        [ -x "$SDCLANG_DIR/bin/clang" ] || error "clang not found at $SDCLANG_DIR/bin/clang"
     else
-        msg "Clang already exists"
+        msg "SDLLVM already exists"
     fi
 
     if [ ! -d "$GCC64_DIR" ]; then
@@ -100,14 +128,14 @@ case "$1" in
     ;;
 esac
 
-if [ ! -x "$CLANG_DIR/bin/clang" ] || [ ! -d "$GCC64_DIR" ] || [ ! -d "$GCC32_DIR" ]; then
+if [ ! -x "$SDCLANG_DIR/bin/clang" ] || [ ! -d "$GCC64_DIR" ] || [ ! -d "$GCC32_DIR" ]; then
     fetch_toolchains
 fi
 
 export KBUILD_BUILD_USER=$USER
 export KBUILD_BUILD_HOST=$HOSTNAME
-export PATH="$CLANG_DIR/bin:$GCC64_DIR/bin:$GCC32_DIR/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-export LD_LIBRARY_PATH="$CLANG_DIR/lib64:$LD_LIBRARY_PATH"
+export PATH="$SDCLANG_DIR/bin:$GCC64_DIR/bin:$GCC32_DIR/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export LD_LIBRARY_PATH="$SDCLANG_DIR/lib:$SDCLANG_DIR/lib64:$LD_LIBRARY_PATH"
 export ARCH=arm64
 export SUBARCH=arm64
 
@@ -119,7 +147,7 @@ fi
 BUILD_FLAGS=(
     O="$OUT_DIR"
     ARCH=arm64
-    CC="ccache clang"
+    CC="ccache $SDCLANG_DIR/bin/clang"
     CLANG_TRIPLE=aarch64-linux-gnu-
     CROSS_COMPILE=aarch64-linux-android-
     CROSS_COMPILE_ARM32=arm-linux-androideabi-
@@ -133,26 +161,42 @@ export CCACHE_DIR="$CCACHE_DIR"
 ccache -M "$CCACHE_SIZE"
 export CCACHE_SLOPPINESS="time_macros"
 
-clang --version | head -n1 || error "clang is not in PATH"
+"$SDCLANG_DIR/bin/clang" --version | head -n1 || error "clang is not working"
+
+CONFIG_BASENAME="$(basename "$DEFCONFIG")"
+CONFIG_SRC="$SCRIPT_DIR/configs/$CONFIG_BASENAME"
+if [ -f "$CONFIG_SRC" ]; then
+    mkdir -p "arch/arm64/configs/$(dirname "$DEFCONFIG")"
+    cp "$CONFIG_SRC" "arch/arm64/configs/$DEFCONFIG"
+    msg "Using stock config $CONFIG_BASENAME"
+fi
+
 msg "Starting compilation for $DEVICE_TARGET..."
 msg "Generating defconfig ($DEFCONFIG)..."
 make "${BUILD_FLAGS[@]}" "$DEFCONFIG"
+make "${BUILD_FLAGS[@]}" olddefconfig
 
 msg "Building kernel..."
 make "${BUILD_FLAGS[@]}"
 
+msg "Building $DTB_NAME..."
+make "${BUILD_FLAGS[@]}" "$DTB_TARGET"
+
 if [ -f "$OUT_DIR/arch/arm64/boot/Image.gz" ] || [ -f "$OUT_DIR/arch/arm64/boot/Image.gz-dtb" ]; then
     msg "Kernel compiled successfully! Packaging..."
+    DTB_SRC="$OUT_DIR/arch/arm64/boot/dts/vendor/qcom/$DTB_NAME"
+    [ -f "$DTB_SRC" ] || error "DTB not found: $DTB_SRC"
+
     rm -rf AnyKernel3
     git clone -q https://github.com/slakkystar/AnyKernel3.git --single-branch -b "master"
-    
+
     if [ -f "$OUT_DIR/arch/arm64/boot/Image.gz-dtb" ]; then
         cp "$OUT_DIR/arch/arm64/boot/Image.gz-dtb" AnyKernel3/Image.gz-dtb
     else
         cp "$OUT_DIR/arch/arm64/boot/Image.gz" AnyKernel3/
     fi
 
-    cp "$OUT_DIR/arch/arm64/boot/dts/vendor/qcom/bengal.dtb" AnyKernel3/dtb 2>/dev/null || true
+    cp "$DTB_SRC" AnyKernel3/dtb
     cp "$OUT_DIR/arch/arm64/boot/dtbo.img" AnyKernel3/ 2>/dev/null || true
 
     cd AnyKernel3

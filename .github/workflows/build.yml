@@ -4,7 +4,7 @@ on:
     inputs:
       REPO:
         description: 'Kernel repository'
-        default: 'slakkystar/Xiaomi-chime'
+        default: 'slakkystar/lime-stok'
         required: true
       BRANCH:
         description: 'Kernel branch'
@@ -13,12 +13,32 @@ on:
       DEVICE_TARGET:
         description: 'Device to build'
         type: string
-        default: 'chime'
+        default: 'lime'
+        required: true
+      DEFCONFIG:
+        description: 'Kernel defconfig'
+        type: string
+        default: 'vendor/lime-stock_defconfig'
+        required: true
+      DTB_NAME:
+        description: 'DTB to package'
+        type: string
+        default: 'bengal-1gb.dtb'
         required: true
       KCFLAGS_W:
         description: 'Enable KCFLAGS=-w'
         type: boolean
         default: true
+      SDCLANG_VERSION:
+        description: 'SDLLVM version'
+        type: string
+        default: '8.0.12'
+        required: true
+      SDCLANG_URL:
+        description: 'SDLLVM tarball or git URL (empty = built-in 8.0.12)'
+        type: string
+        default: ''
+        required: false
 
 jobs:
   build:
@@ -48,7 +68,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: /tmp/toolchains
-        key: toolchain-clang8.0.9-gcc4.9-v1
+        key: toolchain-sdclang-${{ inputs.SDCLANG_VERSION }}-gcc4.9-v1
 
     - name: Cache ccache
       uses: actions/cache@v4
@@ -60,12 +80,19 @@ jobs:
 
     - name: Fetch Toolchains
       if: steps.cache-toolchain.outputs.cache-hit != 'true'
+      env:
+        SDCLANG_VERSION: ${{ inputs.SDCLANG_VERSION }}
+        SDCLANG_URL: ${{ inputs.SDCLANG_URL }}
       run: bash ./build.sh --fetch-toolchains
 
     - name: Build Kernel
       env:
         DEVICE_TARGET: ${{ inputs.DEVICE_TARGET }}
+        DEFCONFIG: ${{ inputs.DEFCONFIG }}
+        DTB_NAME: ${{ inputs.DTB_NAME }}
         KCFLAGS_W: "${{ inputs.KCFLAGS_W }}"
+        SDCLANG_VERSION: ${{ inputs.SDCLANG_VERSION }}
+        SDCLANG_URL: ${{ inputs.SDCLANG_URL }}
         CCACHE_SIZE: "7.5G"
       run: |
         mkdir -p ~/.ccache
