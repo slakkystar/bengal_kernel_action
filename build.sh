@@ -9,6 +9,7 @@ HOSTNAME="slakkystar-github"
 DEVICE_TARGET=${DEVICE_TARGET:-"lime"}
 DEFCONFIG=${DEFCONFIG:-"vendor/lime-stock_defconfig"}
 DTB_LIST=${DTB_LIST:-"bengal-1gb bengal-2gb bengal-iot-2gb bengal-iot bengal bengalp-iot-2gb bengalp-iot bengalp scuba-2gb scuba-iot-2gb scuba-iot scuba scubap-iot scubap rtic-mp-data"}
+KSU=${KSU:-"false"}
 KCFLAGS_W=${KCFLAGS_W:-"true"}
 TOOLCHAIN_BASE="/tmp/toolchains"
 SDCLANG_VERSION=${SDCLANG_VERSION:-"8.0.12"}
@@ -20,7 +21,7 @@ GCC32_DIR="$TOOLCHAIN_BASE/gcc32"
 OUT_DIR="$(pwd)/out"
 CCACHE_DIR="${HOME}/.ccache"
 CCACHE_SIZE=${CCACHE_SIZE:-"7.5G"}
-ZIPNAME=${ZIPNAME:-"Kernel-$DEVICE_TARGET-$(date +%Y%m%d-%H%M).zip"}
+ZIPNAME=${ZIPNAME:-""}
 
 export TERM=xterm
 export DEBIAN_FRONTEND=noninteractive
@@ -108,6 +109,21 @@ fetch_toolchains() {
     fi
 }
 
+setup_kernelsu() {
+    if [ "$KSU" != "true" ]; then
+        return
+    fi
+
+    msg "Setting up KernelSU v0.9.5..."
+    local setup_script
+    setup_script=$(mktemp)
+    curl -fLSs -o "$setup_script" "https://raw.githubusercontent.com/tiann/KernelSU/v0.9.5/kernel/setup.sh"
+    bash "$setup_script" v0.9.5
+    rm -f "$setup_script"
+    [ -L drivers/kernelsu ] || error "KernelSU setup failed"
+    export IS_KSU_ENABLED=true
+}
+
 case "$1" in
 "--setup-deps")
     setup_deps
@@ -170,9 +186,25 @@ if [ -f "$CONFIG_SRC" ]; then
     msg "Using stock config $CONFIG_BASENAME"
 fi
 
+setup_kernelsu
+
+if [ -z "$ZIPNAME" ]; then
+    if [ "$IS_KSU_ENABLED" = "true" ]; then
+        ZIPNAME="Kernel-$DEVICE_TARGET-KSU-$(date +%Y%m%d-%H%M).zip"
+    else
+        ZIPNAME="Kernel-$DEVICE_TARGET-$(date +%Y%m%d-%H%M).zip"
+    fi
+fi
+
 msg "Starting compilation for $DEVICE_TARGET..."
 msg "Generating defconfig ($DEFCONFIG)..."
-make "${BUILD_FLAGS[@]}" "$DEFCONFIG"
+if [ "$IS_KSU_ENABLED" = "true" ]; then
+    [ -f "arch/arm64/configs/vendor/kernelsu.config" ] || error "kernelsu.config not found"
+    msg "Merging KernelSU config fragment..."
+    scripts/kconfig/merge_config.sh -m -O "$OUT_DIR" "arch/arm64/configs/$DEFCONFIG" "arch/arm64/configs/vendor/kernelsu.config"
+else
+    make "${BUILD_FLAGS[@]}" "$DEFCONFIG"
+fi
 make "${BUILD_FLAGS[@]}" olddefconfig
 
 msg "Building kernel..."

@@ -24,6 +24,10 @@ on:
         description: 'Enable KCFLAGS=-w'
         type: boolean
         default: true
+      KSU:
+        description: 'Embed KernelSU (v0.9.5)'
+        type: boolean
+        default: false
       SDCLANG_VERSION:
         description: 'SDLLVM version'
         type: string
@@ -94,6 +98,7 @@ jobs:
         DEVICE_TARGET: ${{ inputs.DEVICE_TARGET }}
         DEFCONFIG: ${{ inputs.DEFCONFIG }}
         KCFLAGS_W: ${{ inputs.KCFLAGS_W }}
+        KSU: ${{ inputs.KSU }}
         SDCLANG_VERSION: ${{ inputs.SDCLANG_VERSION }}
         SDCLANG_URL: ${{ inputs.SDCLANG_URL }}
         CCACHE_SIZE: "7.5G"
