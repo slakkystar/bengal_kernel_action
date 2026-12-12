@@ -20,11 +20,6 @@ on:
         type: string
         default: 'vendor/lime-stock_defconfig'
         required: true
-      DTB_NAME:
-        description: 'DTB to package'
-        type: string
-        default: 'bengal-1gb.dtb'
-        required: true
       KCFLAGS_W:
         description: 'Enable KCFLAGS=-w'
         type: boolean
@@ -98,7 +93,6 @@ jobs:
       env:
         DEVICE_TARGET: ${{ inputs.DEVICE_TARGET }}
         DEFCONFIG: ${{ inputs.DEFCONFIG }}
-        DTB_NAME: ${{ inputs.DTB_NAME }}
         KCFLAGS_W: ${{ inputs.KCFLAGS_W }}
         SDCLANG_VERSION: ${{ inputs.SDCLANG_VERSION }}
         SDCLANG_URL: ${{ inputs.SDCLANG_URL }}
