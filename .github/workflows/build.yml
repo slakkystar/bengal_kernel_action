@@ -69,7 +69,7 @@ jobs:
           exit 1
         fi
         git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$KERNEL_TOKEN" | base64 -w0)" \
-          clone --single-branch -b "${{ inputs.BRANCH }}" \
+          clone --depth 5 --single-branch -b "${{ inputs.BRANCH }}" \
           "https://github.com/${{ inputs.REPO }}.git" kernel_root
 
     - name: Cache Toolchains
