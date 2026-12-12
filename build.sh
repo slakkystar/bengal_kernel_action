@@ -38,7 +38,7 @@ error() {
 }
 
 setup_deps() {
-    local deps_lists=(aptitude bc bison build-essential ccache cpio curl flex git lz4 make perl python-is-python3 tar unzip wget zip libssl-dev tzdata)
+    local deps_lists=(aptitude bc bison build-essential ccache cpio curl flex git lz4 make perl python-is-python3 tar unzip wget zip libssl-dev libtinfo5 tzdata)
     apt-get update -y
     apt-get install -y "${deps_lists[@]}"
 }
