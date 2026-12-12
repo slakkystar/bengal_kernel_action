@@ -8,8 +8,7 @@ USER="slakkystar"
 HOSTNAME="slakkystar-github"
 DEVICE_TARGET=${DEVICE_TARGET:-"lime"}
 DEFCONFIG=${DEFCONFIG:-"vendor/lime-stock_defconfig"}
-DTB_NAME=${DTB_NAME:-"bengal-1gb.dtb"}
-DTB_TARGET=${DTB_TARGET:-"vendor/qcom/$DTB_NAME"}
+DTB_LIST=${DTB_LIST:-"bengal-1gb bengal-2gb bengal-iot-2gb bengal-iot bengal bengalp-iot-2gb bengalp-iot bengalp scuba-2gb scuba-iot-2gb scuba-iot scuba scubap-iot scubap rtic-mp-data"}
 KCFLAGS_W=${KCFLAGS_W:-"true"}
 TOOLCHAIN_BASE="/tmp/toolchains"
 SDCLANG_VERSION=${SDCLANG_VERSION:-"8.0.12"}
@@ -179,13 +178,22 @@ make "${BUILD_FLAGS[@]}" olddefconfig
 msg "Building kernel..."
 make "${BUILD_FLAGS[@]}"
 
-msg "Building $DTB_NAME..."
-make "${BUILD_FLAGS[@]}" "$DTB_TARGET"
+DTB_TARGETS=""
+for dtb in $DTB_LIST; do
+    DTB_TARGETS="$DTB_TARGETS vendor/qcom/$dtb.dtb"
+done
+
+msg "Building the stock DTB table..."
+make "${BUILD_FLAGS[@]}" $DTB_TARGETS
 
 if [ -f "$OUT_DIR/arch/arm64/boot/Image.gz" ] || [ -f "$OUT_DIR/arch/arm64/boot/Image.gz-dtb" ]; then
     msg "Kernel compiled successfully! Packaging..."
-    DTB_SRC="$OUT_DIR/arch/arm64/boot/dts/vendor/qcom/$DTB_NAME"
-    [ -f "$DTB_SRC" ] || error "DTB not found: $DTB_SRC"
+    : > "$OUT_DIR/dtb"
+    for dtb in $DTB_LIST; do
+        DTB_SRC="$OUT_DIR/arch/arm64/boot/dts/vendor/qcom/$dtb.dtb"
+        [ -f "$DTB_SRC" ] || error "DTB not found: $DTB_SRC"
+        cat "$DTB_SRC" >> "$OUT_DIR/dtb"
+    done
 
     rm -rf AnyKernel3
     git clone -q https://github.com/slakkystar/AnyKernel3.git --single-branch -b "master"
@@ -196,7 +204,7 @@ if [ -f "$OUT_DIR/arch/arm64/boot/Image.gz" ] || [ -f "$OUT_DIR/arch/arm64/boot/
         cp "$OUT_DIR/arch/arm64/boot/Image.gz" AnyKernel3/
     fi
 
-    cp "$DTB_SRC" AnyKernel3/dtb
+    cp "$OUT_DIR/dtb" AnyKernel3/dtb
     cp "$OUT_DIR/arch/arm64/boot/dtbo.img" AnyKernel3/ 2>/dev/null || true
 
     cd AnyKernel3
