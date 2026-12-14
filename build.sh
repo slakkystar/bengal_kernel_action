@@ -219,13 +219,8 @@ done
 msg "Building the stock DTB table..."
 make "${BUILD_FLAGS[@]}" $DTB_TARGETS
 
-DTBO_TARGETS=""
-for dtbo in $DTBO_LIST; do
-    DTBO_TARGETS="$DTBO_TARGETS vendor/qcom/$dtbo.dtbo"
-done
-
 msg "Building the stock DTBO table..."
-make "${BUILD_FLAGS[@]}" CONFIG_BUILD_ARM64_DT_OVERLAY=y $DTBO_TARGETS
+make "${BUILD_FLAGS[@]}" CONFIG_BUILD_ARM64_DT_OVERLAY=y dtbs
 
 DTBO_FILES=()
 for dtbo in $DTBO_LIST; do
