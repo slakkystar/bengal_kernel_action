@@ -9,6 +9,7 @@ HOSTNAME="slakkystar-github"
 DEVICE_TARGET=${DEVICE_TARGET:-"lime"}
 DEFCONFIG=${DEFCONFIG:-"vendor/lime-stock_defconfig"}
 DTB_LIST=${DTB_LIST:-"bengal-1gb bengal-2gb bengal-iot-2gb bengal-iot bengal bengalp-iot-2gb bengalp-iot bengalp scuba-2gb scuba-iot-2gb scuba-iot scuba scubap-iot scubap rtic-mp-data"}
+DTBO_LIST=${DTBO_LIST:-"bengal-qrd-overlay bengal-idp-usbc-1gb-overlay scuba-qrd-eldo-overlay scuba-qrd-non-eldo-overlay bengal-iot-idp-usbc-2gb-overlay bengal-idp-1gb-overlay scuba-iot-idp-overlay scuba-idp-overlay bengal-idp-overlay bengalp-iot-idp-2gb-overlay scuba-iot-qrd-eldo-overlay bengalp-iot-idp-usbc-overlay bengal-idp-usbc-overlay scuba-iot-idp-usbc-overlay scuba-idp-usbc-overlay bengalp-iot-idp-overlay bengal-iot-idp-overlay bengal-idp-usbc-2gb-overlay bengal-rumi-overlay bengal-iot-idp-usbc-overlay bengalp-idp-overlay bengal-idp-2gb-overlay scuba-rumi-overlay scuba-iot-qrd-non-eldo-overlay bengal-iot-idp-2gb-overlay bengalp-iot-idp-usbc-2gb-overlay"}
 KSU=${KSU:-"false"}
 KCFLAGS_W=${KCFLAGS_W:-"true"}
 TOOLCHAIN_BASE="/tmp/toolchains"
@@ -218,6 +219,26 @@ done
 msg "Building the stock DTB table..."
 make "${BUILD_FLAGS[@]}" $DTB_TARGETS
 
+DTBO_TARGETS=""
+for dtbo in $DTBO_LIST; do
+    DTBO_TARGETS="$DTBO_TARGETS vendor/qcom/$dtbo.dtbo"
+done
+
+msg "Building the stock DTBO table..."
+make "${BUILD_FLAGS[@]}" CONFIG_BUILD_ARM64_DT_OVERLAY=y $DTBO_TARGETS
+
+DTBO_FILES=()
+for dtbo in $DTBO_LIST; do
+    DTBO_SRC="$OUT_DIR/arch/arm64/boot/dts/vendor/qcom/$dtbo.dtbo"
+    [ -f "$DTBO_SRC" ] || error "DTBO not found: $DTBO_SRC"
+    DTBO_FILES+=("$DTBO_SRC")
+done
+
+msg "Packing the stock DTBO image..."
+python3 "$SCRIPT_DIR/scripts/mkdtboimg.py" create \
+    -o "$OUT_DIR/arch/arm64/boot/dtbo.img" \
+    --page-size 4096 --pad-size 8388608 "${DTBO_FILES[@]}"
+
 if [ -f "$OUT_DIR/arch/arm64/boot/Image.gz" ] || [ -f "$OUT_DIR/arch/arm64/boot/Image.gz-dtb" ]; then
     msg "Kernel compiled successfully! Packaging..."
     : > "$OUT_DIR/dtb"
@@ -237,7 +258,7 @@ if [ -f "$OUT_DIR/arch/arm64/boot/Image.gz" ] || [ -f "$OUT_DIR/arch/arm64/boot/
     fi
 
     cp "$OUT_DIR/dtb" AnyKernel3/dtb
-    cp "$OUT_DIR/arch/arm64/boot/dtbo.img" AnyKernel3/ 2>/dev/null || true
+    cp "$OUT_DIR/arch/arm64/boot/dtbo.img" AnyKernel3/
 
     cd AnyKernel3
     zip -r9 "../$ZIPNAME" * -x '.git*' README.md '*placeholder'
