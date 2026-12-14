@@ -4,6 +4,11 @@ set -e
 
 SECONDS=0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOG_FILE=${LOG_FILE:-"$SCRIPT_DIR/build.log"}
+mkdir -p "$(dirname "$LOG_FILE")"
+exec > >(tee -a "$LOG_FILE") 2>&1
+trap 'echo "=== build.sh exit code: $? ==="' EXIT
+echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') build.sh $* ==="
 USER="slakkystar"
 HOSTNAME="slakkystar-github"
 DEVICE_TARGET=${DEVICE_TARGET:-"lime"}

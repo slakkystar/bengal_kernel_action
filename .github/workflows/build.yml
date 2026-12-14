@@ -44,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ubuntu:20.04
+    env:
+      LOG_FILE: ${{ github.workspace }}/build.log
     steps:
     - name: Set Timezone
       run: |
@@ -106,6 +108,14 @@ jobs:
         mkdir -p ~/.ccache
         cd kernel_root
         bash ../build.sh
+
+    - name: Upload build log on failure
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-log-${{ inputs.DEVICE_TARGET }}
+        path: ${{ env.LOG_FILE }}
+        if-no-files-found: warn
 
     - name: Upload kernel artifacts
       if: always()
