@@ -187,7 +187,7 @@ if [ -f "$CONFIG_SRC" ]; then
     msg "Using stock config $CONFIG_BASENAME"
 fi
 
-KERNEL_BASE=$(git rev-parse --short HEAD)
+KERNEL_BASE=$(git rev-parse --short=7 HEAD)
 export LOCALVERSION="-g${KERNEL_BASE}"
 
 setup_kernelsu
