@@ -187,6 +187,9 @@ if [ -f "$CONFIG_SRC" ]; then
     msg "Using stock config $CONFIG_BASENAME"
 fi
 
+KERNEL_BASE=$(git rev-parse --short HEAD)
+export LOCALVERSION="-g${KERNEL_BASE}"
+
 setup_kernelsu
 
 if [ -z "$ZIPNAME" ]; then
