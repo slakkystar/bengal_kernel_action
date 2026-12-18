@@ -83,12 +83,12 @@ fetch_toolchains() {
         *)
             if git clone --depth=1 --filter=blob:none --no-checkout \
                 "$SDCLANG_URL" "$SDCLANG_DIR"; then
-                # Only clang and its resource dir are needed; the repo also
-                # ships 1.2 GB of unrelated LLVM tools and libs.
+                # Only clang, its resource dir and runtime libraries are
+                # needed; the repo also ships 1.2 GB of unrelated tools/libs.
                 if git -C "$SDCLANG_DIR" sparse-checkout init --no-cone 2>/dev/null || \
                     git -C "$SDCLANG_DIR" sparse-checkout init; then
                     if ! git -C "$SDCLANG_DIR" sparse-checkout set \
-                        '/bin/clang' '/lib/clang' '/libexec' '/share'; then
+                        '/bin/clang' '/lib' '/libexec' '/share'; then
                         git -C "$SDCLANG_DIR" sparse-checkout disable || true
                     fi
                 fi
