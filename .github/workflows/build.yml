@@ -31,10 +31,10 @@ on:
       SDCLANG_VERSION:
         description: 'SDLLVM version'
         type: string
-        default: '8.0.12'
+        default: '10.0.7'
         required: true
       SDCLANG_URL:
-        description: 'SDLLVM tarball or git URL (empty = built-in 8.0.12)'
+        description: 'SDLLVM tarball or git URL (empty = built-in 10.0.7)'
         type: string
         default: ''
         required: false

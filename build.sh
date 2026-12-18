@@ -18,7 +18,7 @@ DTBO_LIST=${DTBO_LIST:-"bengal-qrd-overlay bengal-idp-usbc-1gb-overlay scuba-qrd
 KSU=${KSU:-"false"}
 KCFLAGS_W=${KCFLAGS_W:-"true"}
 TOOLCHAIN_BASE="/tmp/toolchains"
-SDCLANG_VERSION=${SDCLANG_VERSION:-"8.0.12"}
+SDCLANG_VERSION=${SDCLANG_VERSION:-"10.0.7"}
 SDCLANG_DIR="$TOOLCHAIN_BASE/sdclang-$SDCLANG_VERSION"
 SDCLANG_URL=${SDCLANG_URL:-""}
 GCC64_DIR="$TOOLCHAIN_BASE/gcc64"
@@ -67,6 +67,8 @@ fetch_toolchains() {
         if [ -z "$SDCLANG_URL" ]; then
             if [ "$SDCLANG_VERSION" = "8.0.12" ]; then
                 SDCLANG_URL="https://github.com/proprietary-stuff/llvm-arm-toolchain-ship-8.0.git"
+            elif [ "$SDCLANG_VERSION" = "10.0.7" ]; then
+                SDCLANG_URL="https://github.com/sticpaper/Snapdragon-LLVM-ARM-Compiler-10.0.7-for-Android-NDK.git"
             else
                 error "SDCLANG_URL is required for SDLLVM $SDCLANG_VERSION"
             fi
