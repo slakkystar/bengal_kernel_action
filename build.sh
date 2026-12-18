@@ -12,7 +12,7 @@ echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') build.sh $* ==="
 USER="slakkystar"
 HOSTNAME="slakkystar-github"
 DEVICE_TARGET=${DEVICE_TARGET:-"lime"}
-DEFCONFIG=${DEFCONFIG:-"vendor/lime-stock_defconfig"}
+DEFCONFIG=${DEFCONFIG:-"vendor/lime-perf_defconfig"}
 DTB_LIST=${DTB_LIST:-"bengal-1gb bengal-2gb bengal-iot-2gb bengal-iot bengal bengalp-iot-2gb bengalp-iot bengalp scuba-2gb scuba-iot-2gb scuba-iot scuba scubap-iot scubap rtic-mp-data"}
 DTBO_LIST=${DTBO_LIST:-"bengal-qrd-overlay bengal-idp-usbc-1gb-overlay scuba-qrd-eldo-overlay scuba-qrd-non-eldo-overlay bengal-iot-idp-usbc-2gb-overlay bengal-idp-1gb-overlay scuba-iot-idp-overlay scuba-idp-overlay bengal-idp-overlay bengalp-iot-idp-2gb-overlay scuba-iot-qrd-eldo-overlay bengalp-iot-idp-usbc-overlay bengal-idp-usbc-overlay scuba-iot-idp-usbc-overlay scuba-idp-usbc-overlay bengalp-iot-idp-overlay bengal-iot-idp-overlay bengal-idp-usbc-2gb-overlay bengal-rumi-overlay bengal-iot-idp-usbc-overlay bengalp-idp-overlay bengal-idp-2gb-overlay scuba-rumi-overlay scuba-iot-qrd-non-eldo-overlay bengal-iot-idp-2gb-overlay bengalp-iot-idp-usbc-2gb-overlay"}
 KSU=${KSU:-"false"}
@@ -183,14 +183,6 @@ ccache -M "$CCACHE_SIZE"
 export CCACHE_SLOPPINESS="time_macros"
 
 "$SDCLANG_DIR/bin/clang" --version | head -n1 || error "clang is not working"
-
-CONFIG_BASENAME="$(basename "$DEFCONFIG")"
-CONFIG_SRC="$SCRIPT_DIR/configs/$CONFIG_BASENAME"
-if [ -f "$CONFIG_SRC" ]; then
-    mkdir -p "arch/arm64/configs/$(dirname "$DEFCONFIG")"
-    cp "$CONFIG_SRC" "arch/arm64/configs/$DEFCONFIG"
-    msg "Using stock config $CONFIG_BASENAME"
-fi
 
 KERNEL_BASE=$(git rev-parse --short=7 HEAD)
 export LOCALVERSION="-g${KERNEL_BASE}"

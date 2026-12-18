@@ -18,7 +18,7 @@ on:
       DEFCONFIG:
         description: 'Kernel defconfig'
         type: string
-        default: 'vendor/lime-stock_defconfig'
+        default: 'vendor/lime-perf_defconfig'
         required: true
       KCFLAGS_W:
         description: 'Enable KCFLAGS=-w'
